@@ -3,11 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-// ===== CONFIG MONETAG - PASTE KODE LU DISINI NANTI =====
-const String MONETAG_ZONE_ID = "PASTE_ZONE_ID_DISINI";
-const String MONETAG_SDK_KEY = "PASTE_SDK_KEY_DISINI";
+const String MONETAG_LINK = "https://uplcm.com/4/12580360";
 const String ADMIN_EMAIL = "diniiklima02@gmail.com";
+
+Future<void> openMonetagAd() async {
+  final uri = Uri.parse(MONETAG_LINK);
+  if (await canLaunchUrl(uri)) {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+}
 
 void main() => runApp(AzkaDramaApp());
 
@@ -27,7 +33,6 @@ class AzkaDramaApp extends StatelessWidget {
   }
 }
 
-// ===== 1. HALAMAN LOGIN AWAL WAJIB =====
 class LoginGatePage extends StatefulWidget { @override _LoginGatePageState createState() => _LoginGatePageState(); }
 class _LoginGatePageState extends State<LoginGatePage> {
   final u = TextEditingController(); final p = TextEditingController();
@@ -47,7 +52,6 @@ class _LoginGatePageState extends State<LoginGatePage> {
     }
   }
   void _forgotPass() {
-    // Simulasi kirim kode ke email
     final code = "AZKA-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}";
     showDialog(context: context, builder: (_) => AlertDialog(backgroundColor: Colors.grey[900],
       title: Text('Ganti Password', style: TextStyle(color: Colors.white)),
@@ -98,7 +102,6 @@ class _LoginGatePageState extends State<LoginGatePage> {
   }
 }
 
-// ===== 2. HOME - LIST VIDEO =====
 class HomePage extends StatefulWidget { final bool isAdmin; HomePage({required this.isAdmin}); @override _HomePageState createState() => _HomePageState(); }
 class _HomePageState extends State<HomePage> {
   List<Drama> dramas = [];
@@ -128,7 +131,6 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// ===== 3. DETAIL - EPISODE 1-100 + KUNCI =====
 class DetailPage extends StatelessWidget {
   final Drama drama; final bool isAdmin; DetailPage({required this.drama, required this.isAdmin});
   @override Widget build(BuildContext context) {
@@ -139,7 +141,7 @@ class DetailPage extends StatelessWidget {
         Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('EPISODE 1-${drama.episodes.length}  •  1-3 Gratis, 4+ Kunci Iklan', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
         SizedBox(height: 10),
         ...drama.episodes.asMap().entries.map((e) {
-          final idx = e.key; final isLocked = idx >= 3; // 0,1,2 gratis, 3+ kunci
+          final idx = e.key; final isLocked = idx >= 3;
           return ListTile(
             leading: Icon(isLocked ? Icons.lock : Icons.play_circle_fill, color: isLocked ? Colors.amber : Colors.red, size: 35),
             title: Text('Episode ${idx + 1} ${isLocked ? "(Terkunci - Tonton Iklan)" : "(Gratis)"}', style: TextStyle(color: Colors.white)),
@@ -155,24 +157,19 @@ class DetailPage extends StatelessWidget {
   void showAdDialog(BuildContext context, Drama drama, int idx) {
     showDialog(context: context, barrierDismissible: false, builder: (_) => AlertDialog(backgroundColor: Colors.grey[900],
       title: Text('Episode ${idx+1} Terkunci', style: TextStyle(color: Colors.white)),
-      content: Text('Tonton iklan Monetag dulu untuk membuka Episode ${idx+1}.\n\nZone: $MONETAG_ZONE_ID\n\nSetelah iklan selesai, episode otomatis terbuka.', style: TextStyle(color: Colors.white70)),
+      content: Text('Tonton iklan Monetag dulu untuk membuka Episode ${idx+1}.\n\nSetelah iklan selesai, episode otomatis terbuka.', style: TextStyle(color: Colors.white70)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text('Batal')),
-        ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.amber), onPressed: () {
+        ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.amber), onPressed: () async {
           Navigator.pop(context);
-          // === DISINI MONETAG AKAN DIPANGGIL ===
-          // showMonetagRewardedAd(zoneId: MONETAG_ZONE_ID, onComplete: () { ... })
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Memutar Iklan Monetag... (Demo 3 detik)')));
-          Future.delayed(Duration(seconds: 3), () {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerPage(drama: drama, startIndex: idx)));
-          });
+          await openMonetagAd();
+          Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerPage(drama: drama, startIndex: idx)));
         }, child: Text('TONTON IKLAN', style: TextStyle(color: Colors.black))),
       ],
     ));
   }
 }
 
-// ===== 4. PLAYER - AUTO NEXT + IKLAN DI ANTARA EPISODE =====
 class PlayerPage extends StatefulWidget { final Drama drama; final int startIndex; PlayerPage({required this.drama, required this.startIndex}); @override _PlayerPageState createState() => _PlayerPageState(); }
 class _PlayerPageState extends State<PlayerPage> {
   VideoPlayerController? _vc; ChewieController? _cc; late int current;
@@ -189,14 +186,13 @@ class _PlayerPageState extends State<PlayerPage> {
   }
   void _onVideoFinished() {
     if (current + 1 >= widget.drama.episodes.length) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tamat! Semua episode selesai.'))); return; }
-    // Kunci dulu, iklan, baru auto next
     showDialog(context: context, barrierDismissible: false, builder: (_) => AlertDialog(backgroundColor: Colors.grey[900],
       title: Text('Episode ${current+1} Selesai', style: TextStyle(color: Colors.white)),
       content: Text('Iklan Monetag akan tayang dulu, lalu otomatis lanjut ke Episode ${current+2}.', style: TextStyle(color: Colors.white70)),
-      actions: [ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red), onPressed: () {
+      actions: [ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red), onPressed: () async {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Memutar Iklan Monetag... (Demo 3 detik)')));
-        Future.delayed(Duration(seconds: 3), () { setState(() { current++; _initVideo(widget.drama.episodes[current]); }); });
+        await openMonetagAd();
+        setState(() { current++; _initVideo(widget.drama.episodes[current]); });
       }, child: Text('LANJUT + IKLAN'))],
     ));
   }
@@ -209,11 +205,10 @@ class _PlayerPageState extends State<PlayerPage> {
         Text('Episode ${current+1} / ${widget.drama.episodes.length}', style: TextStyle(color: Colors.white)),
         ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red), onPressed: current + 1 < widget.drama.episodes.length ? () => _onVideoFinished() : null, child: Text('Next >>')),
       ])),
-      Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Monetag Banner / Zone: $MONETAG_ZONE_ID', style: TextStyle(color: Colors.white38, fontSize: 11))),
+      Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Iklan: Monetag', style: TextStyle(color: Colors.white38, fontSize: 11))),
     ]));
 }
 
-// ===== 5. ADMIN - FULL CRUD 1-100 EPISODE =====
 class AdminPage extends StatefulWidget { final List<Drama> dramas; final Function(List<Drama>) onSave; AdminPage({required this.dramas, required this.onSave}); @override _AdminPageState createState() => _AdminPageState(); }
 class _AdminPageState extends State<AdminPage> {
   void _editDrama({Drama? old, int? index}) {
